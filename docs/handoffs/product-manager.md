@@ -2,6 +2,30 @@
 
 Iteration: 5 (Feature and fixes: OPS-1 + CR-13, CR-9, DEBT-2 including N-11, BUG-15, N-12, N-13, C-11). Phase: 3 Build, start (v0.8.2 below); phase 1 Plan notes follow. The user approved the scope at A1 on 26/11/2026 with one change (Q-36 = 80%) and answered Q-36 to Q-45; approved the design at A2 on 27/11/2026.
 
+## Themes proposal (27/11/2026, planning ahead; iteration 5 phase 4 Verify is running and is not touched)
+
+Summary: wrote a PLAN PROPOSAL for museum styles and themes. Nothing is approved. `requirements.md` and `user-stories.md` are NOT changed; the draft FR-112 to FR-126, NFR-36 to NFR-41 and US-82 to US-93 live only in the proposal and move into the documents at phase 1 of the iteration that takes this on, after the user approves. Backlog gains one row, CR-17 (new status Proposed), version 0.8.3.
+
+Recommendation in brief: one concept, a theme, named by mood and chosen by the Creator per museum on builder step 2; 4 themes (Classic = today's look and id `default`, Morning Light, Midnight, Festival), Festival the first to cut; look only (layout, Guide, photos, characters, sound and builder UI untouched); static assets on GitHub Pages; build after iteration 6 as iteration 7, with mood boards possible alongside iteration 6.
+
+Facts found that the tech lead may not have in mind:
+- `theme` already exists end to end: `MuseumDocument.theme` (type `'default'`), DB column `theme text ... check (char_length(theme) <= 32)`, the validator (`validate.ts`) accepts only `default`, the draft holds `theme: 'default'`. So the data change is widening a list.
+- Existing requirements already cover part of this: FR-41 (Should, at least 3 themes), US-18, FR-46 (Could), FR-42/US-19 (music), FR-43/US-20 (confetti). None built. FR-94 and the CR-4 out-of-scope line excluded new themes for CR-4 only.
+- No audio code exists in `src/` (only a `muted` flag in the settings store), although requirements section 4 step 1 says "Tapping Start also enables sound".
+- FR-89's X-1 to X-5 are Classic's linen wall only; new themes inherit no exceptions in the draft (TQ-9). Dark and saturated backdrops are unmeasured.
+- Classic's procedural texture memory is not measured separately (photos alone are 79.1 of 100 MB on High), so the performance-optimiser should measure it before theme work.
+
+Verification: see section 10 of the proposal. Read-through of the sources; searched `src/` and `supabase/` for theme and audio code. Bundle figures copied, not re-run (Not verified by me). My budgets (40 kB, 250 kB, 30 kB, 15 and 6 MB, +20 draw calls, +20,000 triangles, +500 ms, 5%, 1.5:1) are assumptions. `npm run format:check` not run (no tool): Not verified, tech lead to run.
+
+Not done: no change to requirements, stories, `docs/project-status.md`, ADRs or code. No backlog row for iteration 6 (R3F removal); the tech lead plans it for phase 7.
+
+Open questions for the user (options, recommendation and default for each are in section 8 of the proposal): TQ-1 number of themes (rec 4 including Classic); TQ-2 who and where (rec Creator, step 2); TQ-3 change after publish (rec no for now); TQ-4 layout or look (rec look plus cosmetic dressing); TQ-5 theme or occasion (rec one concept, theme); TQ-6 sound (rec none); TQ-7 Visitor switch (rec no); TQ-8 names and looks (rec working names); TQ-9 FR-89 exceptions for new themes (rec none); TQ-10 sequencing and any date such as 14/02/2027 (rec iteration 7 after iteration 6); TQ-11 mood boards first (rec yes); TQ-12 FR-46 (rec leave open).
+
+Requests for other agents:
+- [open] architect (iteration 6 design): keep every scene colour and light value behind one look object (`palette.ts` and `--scene-*`, with the drift test); do not hard-code Classic's colours in new scene code.
+- [open] performance-optimiser: before any theme work, measure the GPU memory of Classic's procedural textures separately from the photos.
+- [open] tech lead: decide whether the ux-ui-designer may do mood boards during iteration 6 (docs only), and whether the technical-artist may join phase 2 of the themes iteration for a feasibility spike.
+
 ## v0.8.2 update (27/11/2026, after A2)
 Requirements, stories and backlog are v0.8.2, each with a change-log line. Wording only; no ID changed; Must count still 90.
 
