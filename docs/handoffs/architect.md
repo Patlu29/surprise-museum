@@ -1,6 +1,62 @@
 # Handoff: architect
 
-Iteration: 5 (Feature and fixes: OPS-1 + CR-13 purge health, CR-9 space full, DEBT-2, BUG-15, N-12, N-13, and C-11). Phase: 3 Build, start (27/11/2026); the phase 2 Design section follows it. Iteration 4's notes (phase 7 sync, phase 5 review, phase 2 design) and earlier rounds follow below, unchanged.
+Iteration: 5 (Feature and fixes: OPS-1 + CR-13 purge health, CR-9 space full, DEBT-2, BUG-15, N-12, N-13, and C-11). Phase: 3 Build, integration step 4 (27/11/2026); the phase 3 start and phase 2 Design sections follow it. Iteration 4's notes (phase 7 sync, phase 5 review, phase 2 design) and earlier rounds follow below, unchanged.
+
+## Iteration 5, phase 3 Build, integration step 4: contracts synced with the build (27/11/2026)
+
+### Summary
+I read the built code for every iteration 5 contract item and brought `docs/architecture.md` 8.2 in line with it (v1.7.2). I accepted the upload queue's `spaceLatched` flag into the contract. There is one client `isSpaceFull`, in `src/lib/apiPort.ts`, and it is the contract. The server's `isSpaceFull` in `_shared/space.ts` is a different function (the threshold rule), not a copy. Three minor findings are recorded in 8.2 (INT5-1 to INT5-3). Documents only: no code, no build into `dist/`, no commit.
+
+### Files changed
+- `docs/architecture.md` v1.7.1 to v1.7.2: header (v1.7.2; requirements and stories v0.8.2); 7.9 rows FR-108 and FR-110; 8.2 store table (`SpaceFullAction`, `SpaceFullState` exported, the Publish press and `retrySpaceFull()` as writers, same-action rule, new `retrySpaceFull()` row, `PhotoErrorKind` note); behaviour items 1 (space latch), 3 (as built) and 4 (fallback text, single client `isSpaceFull`, server function of the same name); test-hook row (`setMockSpaceFull` as built); C-11 rows marked built; scene hook `headBoxes()` as built; finale dock exports and hook; `useCaptionDock` `tall` removal; new HUD bar markup table; API table (one in-memory backend, not two); new "Backend as built", "Duplication check" and "Integration findings" blocks; 17 (v1.7.2 row).
+- `docs/handoffs/architect.md`: this section.
+
+### Verification
+| Check | Result | Label |
+|---|---|---|
+| Store fields and actions in 8.2 match the code | Read `builderStore.ts:38-42, 69, 93, 128, 227-231`, `draft.ts:24, 140-165`, `publish.ts:30-56`, `CreateScreen.tsx:142-148`, `SpaceFullMessage.tsx:25, 59` | Verified (read) |
+| Space latch: where it is set, checked and cleared | `uploadQueue.ts`: set in `refuseForSpace` (101-109), checked in `runProcess`, cleared in `addFiles`, `replacePhoto`, `retrySpaceFull`, `reuploadAfterDemoReset`, `discardDraft`. The builder store's `reset()` is called only by `discardDraft()` (grep over `src`) | Verified (read and grep) |
+| `isSpaceFull` copies | `grep -rn isSpaceFull src supabase`: one client definition (`src/lib/apiPort.ts:51`), used by `uploadQueue.ts` and `publish.ts`; one server definition with a different signature (`_shared/space.ts:26`); none in `src/api` | Verified |
+| Thresholds and 409 status duplication | Thresholds only in `space.ts` (and commented in `.env.example`); `STATUS_BY_CODE` and mock `STATUS` are `Record<ApiErrorCode, number>`; `KNOWN_CODES` is `ReadonlySet<string>` (INT5-1) | Verified (read) |
+| Finale dock as built | `finaleDockFor.ts`, `useFinaleDock.ts`, `Hud.tsx:83, 168-178`, `useLayoutKind.ts:15-21`, `FinaleCard.tsx:119`; `finaleDockFor` is used only by its unit test | Verified (read and grep) |
+| `tall` removal | `git diff src/hooks/useCaptionDock.ts`: removed from `CaptionDockOptions`, the destructure and the effect dependencies; `DockInputs.tall` still in `chooseCaptionDock.ts` | Verified |
+| HUD markup | `Hud.tsx:233-275`, `visit.css:257-287` | Verified (read) |
+| `headBoxes()` and `headCorners()` | `testHooks.ts:47, 246-258`, `projection.ts:14-36, 69-97`; `headCorners` has no caller outside the hook; `labelLayout.ts` positions labels from head anchors | Verified (read and grep) |
+| C-11 gate in the code | `testHooks.ts:119, 134`, `Experience.tsx:44-46`, `main.tsx:24` | Verified (read) |
+| C-11 gate in a production bundle | Not re-run: the task forbids `npm run build` into `dist/`. The scene-developer and frontend-developer report clean scratch builds | Not verified by me (repeat at release review) |
+| Backend as built against 7.7 and 7.8 | Read both migrations, `purgeHealth.ts`, `space.ts`, `ports.ts`, `supabaseBackend.ts:273-302`, the keep-alive, create-museum, manage-museum and purge handlers; one in-memory port backend (grep for `spaceUsage`) | Verified (read) |
+| `npm run typecheck` on the current tree | passed (no errors) | Verified |
+| Unit tests for the touched areas | `npx vitest run src/state src/lib/apiPort.test.ts src/ui/overlays/finaleDockFor.test.ts src/ui/builder/stepCopy.test.ts src/ui/builder/spaceFullCopy.test.ts src/scene/controllers/labelLayout.test.ts`: 10 files, 161 tests passed | Verified |
+| Lint, format, build | No code changed; `.prettierignore` excludes `*.md` | Not applicable |
+
+### Decisions
+- **Space latch accepted, not raised as a finding.** It fits 8.2 item 1. Without it, photos still processing at the first refusal would each send a request after the refusal, which breaks the item's "without a request". It is internal module state like `museumPromise`, has no store field, never retries in the background, and is cleared by exactly the user actions that FR-104 (d) treats as a new attempt. Recorded as an indented clause under item 1.
+- **`src/lib/apiPort.ts` holds the one client `isSpaceFull`, and it is the contract.** The port module defines `ApiRequestError`, which the clients in `src/api` construct. The server's `isSpaceFull(usage, limits)` is a different function in a different runtime, so it is not a duplicate and needs no finding. I documented both so nobody merges or "deduplicates" them.
+- **`finaleDockFor(viewport)` kept as documented, though only its test calls it.** It is the viewport form of the rule the spec's boundary table is written in. The run-time path (`useLayoutKind` and `finaleDockForLayout`) is the same composition. Not raised as dead code.
+- **`headBoxes()` contract corrected, not the code.** v1.7.1 said the solver keeps the lower label off this box. It does not: the solver works from head anchors. An independent measuring box is the better test oracle, so the text changes and the code stays.
+- **Message text duplication accepted.** "Surprise Museum is full for now. Please try again later." is in `space.ts` and `mockClient.ts`. That is the mock's existing pattern, and the UI never shows the server message.
+
+### Assumptions
+- Line numbers in 8.2 and in this note are as read on 27/11/2026. The frontend-developer is changing `src/ui` and `src/state` now, so some may shift.
+
+### Not done
+- Re-running the production build search for the five test-hook names (constraint: no `npm run build` into `dist/`). It stays on the release-review checklist.
+- Section 4's import-rule table says `src/api` may import only `@contract` and `@/config`. In fact `src/api` imports `@/lib/apiPort` (the port and `ApiRequestError`), and lint allows it. This predates iteration 5 and is outside 8.2; I left it for the release review's documentation sync.
+
+### Open questions
+- FR-111 at 360 by 640, picture 1 (Guide 56%, Visitor 41% head cover, above the 25% target): accept under FR-111's ranking? Raised by the scene-developer, for the tech lead. Recorded in 8.2 for traceability; no contract change.
+
+### Requests for other agents
+- [open] **backend-developer** (INT5-1, minor, backlog): in `src/api/liveClient.ts`, derive `KNOWN_CODES` from a `Record<ApiErrorCode, true>` (or an equivalent compile-time completeness check), and replace the `body.error as ApiFailureCode` cast with a type guard.
+- [open] **frontend-developer** (INT5-2, minor, backlog): drop the no-op `as Rect` in `src/ui/overlays/finaleDockFor.ts:35`.
+- [open] **frontend-developer** (INT5-3, minor, backlog): in `refuseForSpace` (`src/state/uploadQueue.ts:101-109`), keep photos that already have a `photoId` in the upload queue (their `renewUpload` is not gated), with a unit test that fails without it.
+- [open] **qa-engineer**: build against 8.2 as of v1.7.2: `headBoxes()` null rules, the `.hud__bar` and `.hud__pill-row` selectors, and `setMockSpaceFull(false)`, which does not clear the queue's latch (press Try again).
+
+### Requests received
+- [done] from frontend-developer: `spaceFull`, `setSpaceFull`, `retrySpaceFull`, `photos-space-full`, `finalePlacementFor` and the `tall` removal from `useCaptionDock` are in 8.2 as built. I also added `finaleDockForLayout` and `useFinaleDock`, the `spaceLatched` flag and the HUD markup.
+- [done] from tech lead (integration step 4): 8.2 synced with the code; the latch decided (accepted); the `isSpaceFull` question answered (one client copy, server function distinct); the finale dock, HUD, `headBoxes()` and backend items described as built; findings raised with owners.
+
+---
 
 ## Iteration 5, phase 3 Build start (27/11/2026)
 
@@ -48,8 +104,8 @@ A2 was given on 27/11/2026, so ADR 0023 and ADR 0024 are Accepted and the dated 
 - None new. Phase 2 questions 1 and 2 were answered at A2 (see the phase 2 section). Question 3 (NFR-34 (b) annotation text) is still with the product-manager.
 
 ### Requests for other agents
-- [open] **scene-developer** (C-11, architecture 8.2 "Test-hook gate"): in `src/scene/controllers/testHooks.ts`, start `installTestHooks` with `if (!(import.meta.env.DEV || import.meta.env.MODE === 'test')) return () => undefined;` and give `testHooksEnabled()` the same first check; in `src/scene/Experience.tsx`, put the same literal condition first in `forcedQuality()`. Then run `npm run build` and confirm `dist/` contains none of `__surpriseMuseum`, `__SURPRISE_E2E__`, `__SURPRISE_QUALITY__`, and run the e2e suite (or ask QA to) to confirm the test-mode build still has the hook. Seen on 27/11/2026 in your working copy (unfinished; it did not build because `SceneDriver.tsx` imports `layoutLabels` and `resetLabels`, which `labelLayout.ts` no longer exports): the build condition is inside `testHooksEnabled()` only, and `forcedQuality()` calls `testHooksEnabled()`. That closes the hole at run time, but in my scratch test this shape left the hook code in the production bundle, so the `dist/` search may fail. Add the literal early return in `installTestHooks` and `forcedQuality()`, or show that the `dist/` search comes back clean.
-- [open] **frontend-developer** (architecture 8.2): `validateDraft` issue `photos-space-full` exactly as in the 8.2 row (message, `fieldId`, step, order, publish mode only); `'photos-space-full': 'Photos are waiting for space'` in `STILL_TO_DO_LABELS` and in `stepCopy.test.ts`; `ReviewStep` shows its reason line without making Publish unavailable; `finaleDockFor` in `src/ui/overlays/finaleDockFor.ts` with the 13.7 boundary cases as unit tests.
+- [done 27/11/2026, read in code at `testHooks.ts:119, 134` and `Experience.tsx:44`; the production `dist/` search is reported clean by the scene-developer and is repeated at release review] **scene-developer** (C-11, architecture 8.2 "Test-hook gate"): in `src/scene/controllers/testHooks.ts`, start `installTestHooks` with `if (!(import.meta.env.DEV || import.meta.env.MODE === 'test')) return () => undefined;` and give `testHooksEnabled()` the same first check; in `src/scene/Experience.tsx`, put the same literal condition first in `forcedQuality()`. Then run `npm run build` and confirm `dist/` contains none of `__surpriseMuseum`, `__SURPRISE_E2E__`, `__SURPRISE_QUALITY__`, and run the e2e suite (or ask QA to) to confirm the test-mode build still has the hook. Seen on 27/11/2026 in your working copy (unfinished; it did not build because `SceneDriver.tsx` imports `layoutLabels` and `resetLabels`, which `labelLayout.ts` no longer exports): the build condition is inside `testHooksEnabled()` only, and `forcedQuality()` calls `testHooksEnabled()`. That closes the hole at run time, but in my scratch test this shape left the hook code in the production bundle, so the `dist/` search may fail. Add the literal early return in `installTestHooks` and `forcedQuality()`, or show that the `dist/` search comes back clean.
+- [done 27/11/2026, read in code; see integration step 4] **frontend-developer** (architecture 8.2): `validateDraft` issue `photos-space-full` exactly as in the 8.2 row (message, `fieldId`, step, order, publish mode only); `'photos-space-full': 'Photos are waiting for space'` in `STILL_TO_DO_LABELS` and in `stepCopy.test.ts`; `ReviewStep` shows its reason line without making Publish unavailable; `finaleDockFor` in `src/ui/overlays/finaleDockFor.ts` with the 13.7 boundary cases as unit tests.
 - [open] **qa-engineer**: extend the release check (phase 2 request 3) to all five names: `__APP_TEST__`, `setMockSpaceFull`, `__surpriseMuseum`, `__SURPRISE_E2E__`, `__SURPRISE_QUALITY__`, searched in a production `dist/`. No e2e spec needs to change for C-11.
 
 ### Requests received
