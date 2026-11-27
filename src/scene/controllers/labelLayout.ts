@@ -1,6 +1,7 @@
 import { Vector3, type Camera } from 'three';
 import { labelAnchorHeight } from '@/domain/camera/presentationFraming';
 import type { ScreenRect } from '@/state/screenRects';
+import { LABEL_MAX_WIDTH, LABEL_MAX_WIDTH_WIDE } from '../characters/labelWidth';
 
 /**
  * Name label layout while a presentation is active (design spec 5.5), run about every 100 ms:
@@ -40,12 +41,6 @@ interface Box {
 const GROW = 8;
 const STACK_GAP = 4;
 const v = new Vector3();
-
-/** The label's normal width cap (design spec 5.5): the 36vw cap keeps room beside the picture. */
-export const LABEL_MAX_WIDTH = 'min(var(--label-max-width, 11rem), 36vw)';
-/** The cap while two labels are stacked (13.8): twice the token, never wider than the viewport less 16 px. */
-export const LABEL_MAX_WIDTH_WIDE =
-  'min(calc(2 * var(--label-max-width, 11rem)), calc(100vw - 16px))';
 
 function intersects(a: Box, b: Box): boolean {
   return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;

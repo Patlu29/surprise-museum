@@ -1,6 +1,145 @@
 # Performance report
 
-Version 2.0 | 03/11/2026 (2.0: CR-4 audit added as part A; parts 1 to 8 are the original v1.1 audit of 30/10/2026, kept for reference, with the chunk figures superseded by A.3) | Owner: performance-optimiser | Build measured: working tree on top of `19a1dcb` (CR-4 complete), `VITE_API_MODE=mock` production build for the browser runs, live build for the bundle figures
+Version 2.1 | 27/11/2026 (2.1: iteration 5 audit added as part I5; 2.0: CR-4 audit added as part A; parts 1 to 8 are the original v1.1 audit of 30/10/2026, kept for reference, with the chunk figures superseded by A.3) | Owner: performance-optimiser | Build measured: working tree on top of `19a1dcb` (CR-4 complete), `VITE_API_MODE=mock` production build for the browser runs, live build for the bundle figures
+
+# Part I5. Iteration 5 audit (27/11/2026)
+
+## I5.1 Verdicts
+
+| Requirement | Budget | Result | Status | Label |
+|---|---|---|---|---|
+| NFR-27 3D code, combined | `three-*` plus `scene-shared-*` at most 1,000 kB minified | Committed `fcb4b2a`: **992.9 kB** (7.1 kB headroom; was 987.6 at part A, 988.0 just before iteration 5). **With the small import fix in I5.3 (uncommitted): 988.1 kB (11.9 kB headroom)** | Met both ways; the committed build is within 0.7% of the limit | Verified (`check-bundle-size.mjs` on scratch builds) |
+| NFR-27 `three-*` guard | at most 985 kB | 921.4 kB, byte-identical to part A (no dependency changed) | Met | Verified |
+| Welcome screen JS (welcome budget) | 120 kB gzip | **98.1 kB** (97.9 at part A) | Met | Verified (static closure, gzip level 9) |
+| Home first view (skill budget) | 500 kB gzip JS for the first view | JS **90.0 kB** plus CSS 15.1 kB plus one font 18.1 kB (89.8, 14.5 and 18.1 at part A) | Met | Verified |
+| Label solver cost (FR-111) | No budget in the requirements; judged against the 16.7 ms frame and NFR-1 | 0.2 to 0.3 ms per second of main-thread time (1x) and 0.8 to 1.2 ms per second (4x CPU); no layout thrash, no long task | No problem found | Partly verified: real CPU cost, software-GL frame rate (I5.4) |
+| Space check (`space_usage()`) | None stated | Not measurable here (I5.5) | | Not verified |
+| HUD container query, finale dock | No measurable effect | None found (I5.6) | No problem found | Partly verified |
+
+## I5.2 Where the 3D total grew, and what is left
+
+Method: three scratch production builds of three commits (`npx vite build --outDir <scratch>`, live mode, nothing written to `dist/`; the older two from `git archive` copies), `check-bundle-size.mjs` on each, plus a source-map attribution of the `scene-shared`, `extends` and `Experience` chunks (build with `--sourcemap`, bytes of minified output per source file from the map). Kilobytes are 1,000 bytes of minified output, as in part A. Machine: Apple M4, macOS, Node 26.7. **Verified.**
+
+| Chunk | `1659eb8` (part A) | `990237c` (just before iteration 5) | `fcb4b2a` (committed) | Change in iteration 5 |
+|---|---:|---:|---:|---:|
+| `three-*` | 921.40 | 921.40 | 921.40 | 0 |
+| `scene-shared-*` | 66.17 | 66.60 | 71.54 | **+4.94** |
+| **3D total (counted by NFR-27)** | **987.57** | **988.00** | **992.94** | **+4.94** |
+| `Experience-*` (not counted) | 110.97 | 111.18 | 92.59 | -18.59 |
+| `extends-*` (not counted; was a 1.4 kB Babel helper) | 1.42 | 1.42 | 13.87 | +12.45 |
+| `CreateScreen-*` | 60.57 | 60.94 | 64.42 | +3.48 |
+| `RoamingLayer-*` (HUD) | 36.55 | 36.87 | 37.98 | +1.11 |
+| `index-*` (first view) | 238.24 | 238.44 | 238.62 | +0.18 |
+
+Cause of the +4.94 kB: **the label solver moved into the shared chunk.** `NameLabel.tsx` (which the builder preview also draws) imported one constant, `LABEL_MAX_WIDTH`, from `controllers/labelLayout.ts`. That import was added in iteration 5 (`fcb4b2a`; before, the same string was written inline in `NameLabel.tsx`), and the solver grew by 1.97 kB (FR-111 stacking: 2.93 to 4.89 kB), and as soon as both lazy entry points reached it, Rolldown put the whole module (and the camera maths it imports: `domain/camera/presentationFraming`, `composition`, `navigation/geometry`, `math/vec2`, 12.5 kB) into the shared code. That is also why `Experience` fell by 18.6 kB and `extends` rose by 12.5 kB: code moved between chunks, it did not disappear. Net of everything iteration 5 changed across the three chunks: **-1.0 kB** (the test-hook gate removed 2.7 kB of `testHooks.ts` from production, `framingRects` -0.7, the solver +2.0).
+
+Cost of the move: the builder download (`CreateScreen` route with the character preview) gained the solver and the camera maths, which it never runs: 7.1 kB gzipped more than before iteration 5 (below).
+
+### Initial-load totals (kB gzipped, static closure of the live build, level 9, `scripts/perf/welcomejs.mjs` and the same closure walk for Home)
+
+| Route | `1659eb8` | `990237c` | `fcb4b2a` | With the I5.3 fix | Budget |
+|---|---:|---:|---:|---:|---|
+| Home (`#/`) JS | 89.8 | 89.9 | 90.0 | 90.0 | 500 (skill, first view): met |
+| Home CSS (all of `index-*.css`) | 14.5 | 14.7 | 15.1 | 15.1 | |
+| Visit, welcome screen interactive (JS) | 97.9 | 98.0 | **98.1** | 98.1 | **120: met** |
+| Visit, scene ready (dynamic closure, no `heic-to`) | 403.1 | 403.5 | 403.8 | 403.3 | |
+| Visit, after Start (adds `RoamingLayer`) | 415.7 | 416.2 | 416.8 | 416.3 | |
+| Builder with character preview (same closure method) | 380.9 | 381.8 | **390.0** | 382.9 | |
+
+The welcome and Home figures did not move by more than 0.3 kB: the new `extends` chunk is loaded only by the lazy visit and builder routes. (The builder row uses this audit's closure walk, which differs from A.3's 440.5; compare only within the row.)
+
+## I5.3 Change made: the label width constants moved out of the solver module
+
+| | Before | After |
+|---|---:|---:|
+| 3D total (`three-*` plus `scene-shared-*`) | 992.94 kB | **988.10 kB** (11.9 kB headroom) |
+| `scene-shared-*` | 71.54 (gzip 26.46) | 66.69 (gzip 24.52) |
+| `extends-*` | 13.87 (gzip 5.88) | 1.42 (gzip 0.74) |
+| `Experience-*` | 92.59 | 109.55 |
+| Builder with preview, gzip | 390.0 | 382.9 (-7.1) |
+| Visit scene ready, gzip | 403.8 | 403.3 (-0.5) |
+| Welcome, Home | unchanged | unchanged |
+
+The change (behaviour-neutral, a move of two constants, nothing else):
+
+- `src/scene/characters/labelWidth.ts` (new): `LABEL_MAX_WIDTH` and `LABEL_MAX_WIDTH_WIDE`, with their comments, copied unchanged.
+- `src/scene/controllers/labelLayout.ts`: the two constants removed, imported from `../characters/labelWidth`. Nothing else in the file changed.
+- `src/scene/characters/NameLabel.tsx`: the import now reads `./labelWidth`.
+
+The solver, the strings and the CSS they produce are identical, so the labels look and behave the same. **Verified:** `npm run lint`, `format:check`, `typecheck` and `test` (75 files, 1,131 tests) pass; a scratch production build passes `check-bundle-size.mjs`. **Not run:** the Playwright suite on this change (QA is using port 4173, and the change moves two string constants only); QA should include it in the next run. It is not committed.
+
+## I5.4 Label solver cost (FR-111)
+
+Machine and conditions for all of this section: Apple M4, macOS, Chromium from Playwright (build 1248 to 1254 folder, SwiftShader software GL, headless), **machine heavily loaded by other agents (load average 15 to 20 on 10 cores)**, so figures carry at least 30% run-to-run noise. The **frame rate is software-rendered and shared and is not evidence**; only main-thread CPU costs are used. Builds: test-mode, unminified (function names kept), mock API, served on 127.0.0.1:4331 (iteration 5) and :4332 (`990237c`, for comparison); port 4173 not touched. A throwaway Playwright spec (outside the repository) made a 4-photo museum through the real builder, entered the visit, stood at picture 1 until the Guide presented, then recorded 12-second windows. 4x is CDP `Emulation.setCPUThrottlingRate`.
+
+### In the real app (laptop 1280 x 720, Guide presenting)
+
+| Measure | 1x CPU | 4x CPU | How |
+|---|---:|---:|---|
+| Solver runs (a publish) per second | 7.6 | 7.6 | count of `canvas.getBoundingClientRect` (once per publish); runs per rendered frame, so it is lower than 10 per second here because software GL renders about 20 frames per second |
+| `getBoundingClientRect` calls per publish (all) | 6.0 (was about 3.3 at `990237c`) | 5.3 | wrapped `Element.prototype.getBoundingClientRect` for 12 s; 3.0 per publish on the two name labels (the solver measures both once, plus one for the Guide's spot), 1 on the canvas, 2 not attributed |
+| Mean cost per `getBoundingClientRect` call | 5 to 7 us | 10 to 19 us | same wrapper, `performance.now` around each call (two runs) |
+| `layoutLabels` (the solver), inclusive | **0.27 and 0.34 ms per second** (about 36 to 45 us per call) | **0.92 and 1.21 ms per second** (about 120 to 160 us per call) | CDP `Profiler`, 100 us sampling, 12 s, two runs; `990237c` measured 0.22 and 0.75 |
+| `publishRects` (solver plus projections, the Guide-spot measure, rect union), inclusive | 0.60 to 0.68 ms per second | 2.0 ms per second | same profile; `990237c` 0.45 and 1.47 |
+| Style recalculations and layouts caused, while presenting | 0.1 per second each, 0.00 to 0.01 ms per second | 0 | CDP `Performance.getMetrics` deltas (`LayoutCount`, `RecalcStyleCount`, `LayoutDuration`, `RecalcStyleDuration`) |
+| Long tasks (over 50 ms) | **0** in every window | **0** | `PerformanceObserver('longtask')`, 12 s windows, six windows |
+| Phone portrait 390 x 844, two 24-character names, presenting | solver 0.31 ms per second, publish 0.59 | solver 0.81, publish 1.58 | same method; **the stacking and widening path was not reached** (the labels sat apart, `data-wide` empty) |
+
+So the solver is about 0.3 ms per second on this CPU, 1 ms per second at 4x: 0.03% to 0.1% of one core, which is under the measurement noise of the whole frame. It does not run when no presentation is active (roaming: 0 `getBoundingClientRect` calls on the labels). The extra measuring since `990237c` (about 2.7 more calls per publish, mostly the new measure after the label is laid out) added roughly 0.05 to 0.5 ms per second; the gap sits within run-to-run noise except for `publishRects` at 4x (+0.5 ms per second).
+
+### Layout thrash: no
+
+The solver reads (`getBoundingClientRect`) then writes (`translate`, `max-width`, `visibility`) and, on a widening step, measures again. The writes are skipped when the value is unchanged (`write()` and `setWide()` compare `dataset` first), so in steady state a call is two reads of clean layout. Measured in the app: 0.1 style recalculations and 0.1 layouts per second while presenting, against 1.5 to 2.6 recalculations per second while roaming (the HUD). The solver adds none that show.
+
+### Worst case, in isolation (real `labelLayout.ts` in real Chromium, no WebGL)
+
+The module was bundled into a scratch page (two real label elements styled like the pill, a real `PerspectiveCamera`, 3,000 calls per case, timed as a total). "Steady" is the normal case (nothing changes between calls). "Dirty" resets the label styles before every call, so each call writes and re-reads: an upper bound on a call that does change something.
+
+| Case | Steady, 1x | Dirty, 1x | Steady, 4x | Dirty, 4x |
+|---|---:|---:|---:|---:|
+| Labels apart or pushed sideways, 390 x 844 and 1280 x 720, picture or none | 2.2 to 3.6 us | 18 to 22 us | 5.8 to 9.6 us | 58 to 88 us |
+| Labels forced to overlap vertically (55 vw wide, rise path), picture framed or not | 3.1 to 3.6 us | 19.8 to 20.4 us | 9.3 to 9.6 us | 80 to 87 us |
+
+A dirty call costs one forced style recalculation (0.98 recalculations per call, 0 layouts counted) and two `getBoundingClientRect` reads. At the solver's 10 runs per second the dirty upper bound is 0.2 ms per second at 1x and under 1 ms per second at 4x. **The widening path (`tryWide`, two more reads and writes) was not reached** in the app or the bench: sideways separation always resolved the overlap, because each label is capped at 36 vw. It cannot be triggered with real names; by reading the code it adds two reads and up to two style writes (so about 3 times the dirty figure at most, a bound not a measurement). Label it **Not verified**.
+
+Frame-rate impact: not measured (software GL). The solver is 0.2% or less of a 16.7 ms frame budget even at 4x, so no change to NFR-1 is expected; confirm on a real phone with the existing plan in part B section 7.
+
+## I5.5 Space check (`space_usage()`)
+
+**Not verified.** The function runs on the live Supabase Free database, which this audit may not touch, and there is no local Postgres with a populated `storage.objects` here (`psql` exists, a local Supabase stack does not). What the code says (reading it, not measuring): `supabase/migrations/20261126000200_space_usage.sql` is one `stable` SQL function: `sum` over `storage.objects` for the `photos` bucket plus `pg_database_size()`, called once on each gated request (`create-museum`, `manage-museum`, `reserve-photo`, `publish` with a new photo), with no cache. The sum is a scan of the bucket's rows (at most 20 per museum, so on the order of thousands of rows within the free-tier cap), so I would expect milliseconds, but that is an expectation, not a figure. It fails open (the request goes ahead if the read fails), so a slow read costs latency, not availability.
+
+To measure it: in the Supabase SQL editor, run `explain (analyze, buffers) select * from public.space_usage();` three times with the real data and note the execution time; then in the dashboard, Edge Functions logs, compare the duration of a `reserve-photo` call with and without the guard (set `SPACE_FULL_STORAGE_BYTES` very high to see the baseline). Acceptable is anything that keeps `reserve-photo` inside its present duration plus 50 ms. Owner of the steps: backend-developer or devops-engineer after deploy.
+
+## I5.6 HUD container query and finale dock
+
+Method: the same throwaway spec on the `990237c` build and the iteration 5 build (two runs of the latter), laptop 1280 x 720, 12-second windows, main-thread CPU metrics from CDP `Performance.getMetrics` (not frame rate), once roaming (HUD only) and once at the finale (finale card and dock showing).
+
+| Window | Build | Recalculations per second | Recalculation ms per second | Layouts per second | Layout ms per second |
+|---|---|---:|---:|---:|---:|
+| Roaming (HUD) | `990237c` | 1.8 | 0.10 | 0.2 | 0.04 |
+| Roaming (HUD) | iteration 5, run 1 | 2.6 | 0.12 | 0.3 | 0.03 |
+| Roaming (HUD) | iteration 5, run 2 | 1.5 | 0.10 | 0.2 | 0.04 |
+| Finale dock showing | `990237c` | 1.3 | 0.05 | 0.1 | 0.01 |
+| Finale dock showing | iteration 5, run 1 | 2.5 | 0.08 | 0.1 | 0.01 |
+| Finale dock showing | iteration 5, run 2 | 1.4 | 0.05 | 0.1 | 0.02 |
+
+Reading: the two iteration 5 runs differ from each other as much as from the old build. Every value is at most 0.12 ms per second, no long task occurred, and the style and layout counts stay at a few per second. **No measurable effect.** Limits: laptop viewport only, so the container-query breakpoints below 24 rem (phone widths) were not compared against the old build; the phone-portrait runs in I5.4 (iteration 5 only) show 0.0 to 0.2 recalculations and layouts per second while presenting. Software-GL frame rates were 12 to 59 frames per second across windows and are noise from machine load, not data.
+
+## I5.7 What iteration 6 (plain three.js in place of React Three Fiber) would bring
+
+Not started, as instructed. From the tech lead's figures (R3F about 182 kB minified, 57 kB gzipped), removing it from `three-*` would take the 3D total from 988 to about **806 kB** (about 194 kB headroom) before the cost of the plain three.js replacement code (render loop, resize, `Html`-style label anchoring, input and pointer handling, and whatever the scene uses from drei: the `Html` labels at least), which is not known. This is an estimate from the stated figures, **Not verified**; measure it from the first iteration 6 build with `check-bundle-size.mjs`. If drei is also removed the saving would be larger; its share was not separated here.
+
+## I5.8 Remaining issues and requests
+
+| Issue | Suggestion | Owner |
+|---|---|---|
+| Combined 3D total is 7.1 kB under the limit in the committed build (11.9 kB with the I5.3 fix) | Commit the I5.3 change; it is three small edits listed above | scene-developer (it is in their folder; I made the edit as an optimisation) |
+| Builder preview still builds finale cone, dust motes, procedural floors and glow-decal shader it never draws (DEBT-1, about 8 to 12 kB minified) | The slimmer preview materials factory; would give about 20 kB headroom at the same time | technical-artist, scene-developer |
+| `extends-*` is a shared chunk named after a Babel helper, so a guard keyed on the name is meaningless; it is not counted by NFR-27 and is 1.4 kB after the fix | None needed; do not add it to the guard | none |
+| Solver widening path (`tryWide`) never exercised by any real input in the audit | If product wants a measurement, the scene-developer could add a unit test with a stub that forces it; not a performance issue | scene-developer |
+| Real-device frame rate, load and memory for iteration 5 | Part B section 7 (real-device test plan) | qa-engineer |
+
+---
 
 # Part A. CR-4 audit (03/11/2026)
 

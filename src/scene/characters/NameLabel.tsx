@@ -1,6 +1,6 @@
 import { Html } from '@react-three/drei';
 import type { CharacterRole } from '@/domain/characters/characterState';
-import { LABEL_MAX_WIDTH } from '../controllers/labelLayout';
+import { LABEL_MAX_WIDTH } from './labelWidth';
 
 /**
  * Floating name label (FR-17, ADR 0011, design spec 5.5). A DOM element anchored above the head

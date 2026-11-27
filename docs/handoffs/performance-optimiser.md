@@ -1,36 +1,55 @@
 # Handoff: performance-optimiser
 
+Iteration: 5 (purge health, space-full guard, finale dock, HUD pill rows, label fixes, test-hook gate). Phase: 4 Verify, performance step. Date 27/11/2026.
+
 ## Summary
-CR-4 Phase 5 audit (03/11/2026). The three.js chunk (`finale-*.js`, 988.70 kB) is now two named chunks, `three-*.js` 921.4 kB and `scene-shared-*.js` 66.2 kB, and the bundle guards were updated to match. NFR-27 triangles are signed off (worst character 5,862 of 6,000, identical on Low and High), draw calls are 3 per character and 46 (Low) or 49 (High) for the scene at the entrance, and frame rate is unchanged against the pre-CR-4 build on the M4 GPU. Nothing is verified on a real phone or laptop. Full figures are in `docs/performance.md`, part A.
+Measured what iteration 5 changed against the committed build `fcb4b2a`. The combined 3D total (NFR-27) is 992.9 of 1,000 kB; the cause is that `NameLabel.tsx` now imports a constant from the label solver, so the whole solver and its camera maths landed in `scene-shared` (+4.9 kB) and in the builder download. Moving two constants into their own file brings it to 988.1 kB (uncommitted edit, listed below). Welcome JS is 98.1 of 120 kB gzip. The FR-111 label solver costs about 0.3 ms per second (1.2 ms at 4x CPU), with no layout thrash and no long task. The HUD container query and finale dock show no measurable effect. `space_usage()` is Not verified. Full figures and methods: `docs/performance.md` part I5.
 
 ## Files changed
-- `vite.config.ts`: `build.rolldownOptions.output.codeSplitting.groups` names `three` (node_modules: three, react-three-fiber, drei and helpers) and `scene-shared` (our `src/scene/` modules both lazy entry points import, `minShareCount: 2`). The `chunkSizeBudgets` plugin now also warns when `three-*` is over 985 kB, when `three-*` plus `scene-shared-*` is over 1,000 kB, and when no `three-*` chunk exists. Prettier-formatted.
-- `.github/scripts/check-bundle-size.mjs` (devops-owned; edited at the coordinator's request to keep it consistent with the new chunk names): limit 985 kB for `three-*`, a combined `three-*` plus `scene-shared-*` limit of 1,000 kB, exit 2 if either chunk is missing. All other limits unchanged. The old header comment about `NameLabel-<hash>.js` is replaced.
-- `scripts/perf/micro.mjs` (new): steady-state frame-cost harness (modes `default`, `zoom`, `ceiling`).
-- `docs/performance.md`: version 2.0, new part A (CR-4 audit); the original audit is part B with two stale chunk lines pointing at A.3.
+- `docs/performance.md`: version 2.1, new part I5 at the top (parts A and B unchanged).
 - `docs/handoffs/performance-optimiser.md`: this note.
+- `src/scene/characters/labelWidth.ts` (new, scene-developer's folder, optimisation edit): `LABEL_MAX_WIDTH` and `LABEL_MAX_WIDTH_WIDE`, moved unchanged out of the solver module.
+- `src/scene/controllers/labelLayout.ts` (scene-developer): the two constants removed; imports them from `../characters/labelWidth`. No logic change.
+- `src/scene/characters/NameLabel.tsx` (scene-developer): imports `LABEL_MAX_WIDTH` from `./labelWidth` instead of `../controllers/labelLayout`.
 
-No file in `src/` (scene, shaders, materials, kit, UI, domain), `public/` or `tokens.css` was changed. Nothing was committed, pushed or deployed. `dist/` and port 4173 were not touched: every build went to a scratch folder (`npm run build -- --outDir ...`) and my servers used ports 4195 to 4204 and 4210.
+Nothing committed, pushed or deployed. `dist/` and the 4173 preview were not touched (still listening). Scratch builds, servers (127.0.0.1:4331 and :4332, now stopped) and the throwaway Playwright spec and bench page are in the session scratchpad, not in the repository. The working tree also shows changes I did not make: `tests/e2e/visual.spec.ts`, `tests/e2e/finale-dock.spec.ts`, `tests/e2e/space-full.spec.ts`, `tests/e2e/support/space-full.ts` (QA's).
+
+## Verification
+| Check | Result | Label |
+|---|---|---|
+| `npm run lint`, `format:check`, `typecheck`, `test` (75 files, 1,131 tests) after the code edit | passed | Verified |
+| Scratch production build with the edit, `check-bundle-size.mjs` | all within budget, 3D total 988.1 kB | Verified |
+| Committed build 3D total, per-chunk diff against `1659eb8` and `990237c` | 992.9 kB; +4.94 kB in `scene-shared` | Verified |
+| Welcome JS 98.1 kB gzip (budget 120); Home JS 90.0 kB gzip | met | Verified |
+| Label solver cost in the real app (profiler, wrapper, CDP metrics, long-task observer) | 0.27 to 0.34 ms/s at 1x, 0.92 to 1.21 ms/s at 4x, no long task, no thrash | Partly verified (CPU cost real; software GL, loaded machine, 30% noise; widening path never reached) |
+| HUD container query and finale dock | no measurable effect on style and layout cost | Partly verified (laptop viewport only) |
+| Behaviour and appearance unchanged by the edit | two string constants moved, same values | Partly verified: unit tests pass; Playwright suite not run on this edit |
+| `space_usage()` cost | live database not available | Not verified |
+| Iteration 6 headroom (about 806 kB after removing R3F) | from the stated 182 kB figure | Not verified (estimate) |
 
 ## Decisions
-- **Split by module origin, not by feature**: `three-*` holds only node_modules, so its hash changes only on a dependency upgrade (a cache benefit for returning visitors) and its name no longer depends on whichever module Rolldown picks. Alternatives rejected: moving the kit into the Experience chunk (the builder preview also needs it, so it would load the whole visit scene) and cutting features (ruled out).
-- **Combined guard at 1,000 kB** (NFR-27's figure for the three.js chunk as it was): without it the split would hide growth, because the vendor chunk alone now has 63.6 kB of apparent headroom. The real headroom is 12.4 kB (987.6 of 1,000).
-- **No code optimisation** of the scene, shaders or assets: nothing is over a budget and every change would risk the look.
-- **NFR-27 triangle sign-off is on the existing 6,000, with no raise**, so the provisional 6,500 in ADR 0021 7.3a lapses (as the technical-artist already assumed).
+- Edited scene-developer files for the bundle fix: the task allows a small behaviour-neutral change in `src/scene/`; the three edits are the whole change.
+- Did not take DEBT-1 (slimmer preview materials, 8 to 12 kB): it changes what the builder preview draws, which needs the technical-artist and a visual check.
+- Did not start the R3F removal (user decision 27/11/2026, iteration 6).
+- The first attempt to edit by shell script was refused by the permission system; I redid it with the Edit tool and did not retry the shell route.
 
 ## Assumptions
-- The coordinator's request to "update the check script" covers editing `.github/scripts/check-bundle-size.mjs`, although `.github/` is devops-owned. The script did not key on a chunk name, but its comment named the old chunk and the new guards need the new names.
-- The `three-*` guard of 985 kB is the team's guard (technical-artist handoff, design spec); it is not a requirement. The combined figure is the one that tracks NFR-27.
-- Software-GL (SwiftShader) figures are relative fill-cost indicators only. The machine was shared with other agents (load average 10 to 19), so they carry about 10% noise.
+- `extends-*` (a shared chunk named after a Babel helper) is not part of the NFR-27 figure, as in part A.
+- Test-mode unminified builds are a fair proxy for solver cost (same logic, only names unminified); the numbers could be a little lower in a minified build.
+
+## Not done
+- Real device frame rate, load and memory for iteration 5: part B section 7 of `docs/performance.md`.
+- Solver widening path (`tryWide`): no real input reaches it; not measured.
+- `space_usage()`: steps in I5.5.
 
 ## Open questions
-- Is the combined 987.6 kB (12.4 kB under 1,000 kB) acceptable as the NFR-27 reading of "the three.js chunk", or does the team want the 985 kB guard to apply to the combined figure (which would need about 3 kB of real code removed, for example the preview-only slimming in "Requests")? (product-manager, architect)
-- Does the team want the reference-phone check for the worst-case pair (suit, curly-short, full beard, checks) on Low before release? It is the only open item behind the NFR-27 sign-off. (qa-engineer, product-manager)
+- None that block release. For the architect: 11.9 kB of headroom (after the fix) is thin until iteration 6; is the 1,000 kB limit to be restated once R3F is gone?
 
 ## Requests for other agents
-- devops-engineer: update `docs/deployment.md` (the Bundle size bullet) and review the script edit above. The CI step `node .github/scripts/check-bundle-size.mjs dist` needs no change.
-- architect: `docs/architecture.md` section 12 and the risk table still describe one three.js chunk (`NameLabel-*`); update to `three-*` plus `scene-shared-*`. Amend ADR 0021 7.3a: the 6,500 ceiling lapsed, worst character 5,862.
-- scene-developer and technical-artist: optional, for real headroom: a slimmer look-materials factory for the builder preview, which currently builds the finale cone, dust motes, procedural floors and glow-decal shader it never draws (roughly 8 to 12 kB minified in `scene-shared`, builder download only).
-- technical-artist: your handoff and `docs/design-spec.md` cite the old chunk name and "guard 985 kB"; point them at `three-*` plus `scene-shared-*`.
-- qa-engineer: add the real-device items to the CR-4 run (part 7 of `docs/performance.md`, plus the worst-case pair on Low and the builder preview morph). Three `ceiling.spec.ts` tests still report "expected to fail, but passed" (remove the `test.fail` markers).
-- product-manager: NFR-27's text ("about 969 to 971 kB today") is out of date; the figures are 921.4 kB (vendor) and 987.6 kB (with shared scene code).
+- [open] scene-developer: review and commit the three-file import change above (or tell me to revert); QA to run the Playwright suite once on it.
+- [open] technical-artist and scene-developer: DEBT-1 slimmer builder-preview materials, about 8 to 12 kB, to widen the headroom further.
+- [open] backend-developer or devops-engineer: run the `explain (analyze, buffers)` and `reserve-photo` timing steps in I5.5 after deploy.
+- [open] qa-engineer: real-device items in part B section 7 for iteration 5 (finale dock, HUD pills, label stacking on a phone).
+
+## Requests received
+- [done] from the Tech Lead (27/11/2026): measure iteration 5 bundle, label solver, space check and HUD effect; results in part I5.
