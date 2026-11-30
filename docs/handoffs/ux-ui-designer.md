@@ -1,5 +1,28 @@
 # Handoff: ux-ui-designer
 
+## Update v2.2.1: finale footer at 320 by 568, 200% text (30/11/2026)
+
+Iteration: 5. Phase: 4 Verify. Design spec is now v2.2.1. Only `docs/design-spec.md` (change note, 12.6.5, 13.7.1 new, 13.9, 13.14) and this note changed. No token, no requirement text, no `src/styles/` change.
+
+### Decision
+Combined rule in spec 13.7.1: (1) while the finale card is open and the HUD is two-row (content width under 20 rem), the progress pill row is not displayed, so the card's top dock starts at about y = 70 instead of 120; (2) under a 22 rem card width the seal is hidden and the heading is `--text-lg`, clamped to 2 lines; (3) header, rule, "Read the whole note" and footer are fixed chrome, only the message scrolls, footer bottom at most 12 px above the screen bottom. Options (b), (d), (e) rejected with reasons in 13.7.1; (c) adopted in part, (a) adopted for the two-row HUD only. FR-110 and US-81 are not changed: they hold for the pills showing, and are tested with the card closed. Sum (estimate, Not verified): fixed chrome 346 px, room 486, 140 px left for the message (88 px if chrome is 15% taller; without part 1 only 90 and 38).
+
+### Verification
+| Check | Result | Label |
+|---|---|---|
+| Arithmetic in 13.7.1 | Hand-calculated from assumed 1.2 line heights and button heights | Partly verified |
+| `hud-pills.spec.ts` and `finale-dock.spec.ts` do not read the pill or the heading while the card is open | Grep | Verified |
+| How it looks and fits on Linux fonts | Nothing rendered or run | **Not verified** |
+
+### Requests for other agents
+- [open] frontend-developer: "Implement design spec 13.7.1 (v2.2.1). (1) Pass 'finale card open' to the HUD from the same store state that mounts `FinaleCard` (for example `data-finale` on `.hud`, derived in render, not set in an effect); in `visit.css`, inside `@container (width < 20rem)`, add `.hud[data-finale] .hud__pill-row { display: none; }`. Confirm the finale dock rectangle is measured from the real bar and recomputes when the bar's height changes (ResizeObserver or equivalent), so the card's first position is about y = 70 at 320 by 568 and 200% text; the row shows again in the same frame when the card closes. (2) In `.finale-card` under `@container (max-width: 22rem)`: `.finale-card__seal { display: none; }`, `.finale-card__heading { font-size: var(--text-lg); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }`. Keep the heading text whole in the DOM. (3) Keep header, rule, 'Read the whole note' and footer `flex: none`; only `.finale-card__body` scrolls; keep `max-height` bounded to 100% - rect.y - var(--hud-margin). Verify on Linux (Playwright with the CI fonts) at 320 by 568, 200% text, largest caption size, longest message: footer bottom at most 556 px, body at least 80 px tall."
+- [open] qa-engineer: keep the assertions of `cr4-visit.spec.ts:322` unchanged (do not loosen); add (i) card top between 60 and 80 px and `.hud__pill-row` hidden while the card is open, visible again after Keep exploring, (ii) footer bottom at most 556 px on desktop-chromium, mobile-chromium and mobile-webkit, (iii) at 360 by 640 and 390 by 844 the pill stays visible with the card open. Other 320 px, 200% finale position checks may move up about 50 px.
+- [open] scene-developer: open question 4 of 13.13 is now partly eased for the finale (bar is one row while the card is open), but a caption strip at the top dock still sits about 50 px lower at 200% text on a two-row bar.
+
+### What QA should check on screen (Not verified)
+- Heading at 320 by 568, 200%, a 24-character Guide name: two lines with an ellipsis, readable, no seal; full name read by a screen reader.
+- The pill row comes back after Keep exploring without a jump; no layout shift of the card on open.
+
 ## Update v2.2: iteration 5, space full and visual fixes (26/11/2026)
 
 Iteration: 5 (Feature and fixes; space full FR-104, FR-106, FR-107 and the visual fixes FR-108 to FR-111). Phase: 2 Design, experience-design step (approval A2 follows). Nothing committed.

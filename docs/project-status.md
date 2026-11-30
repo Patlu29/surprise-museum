@@ -4,7 +4,7 @@ Application: Surprise Museum. A creator builds a small 3D museum of up to 20 pho
 Approval mode: Key gates
 Current iteration: 5 (Feature and fixes: OPS-1 + CR-13 purge health, CR-9 space full, DEBT-2 test stability, BUG-15, N-12, N-13)
 Current phase: 4 Verify
-Last updated: 26/11/2026
+Last updated: 30/11/2026
 Deployed: 24/11/2026, live at https://patlu29.github.io/surprise-museum/ (GitHub Pages) with Supabase Free project `lklbpilfkxlegdrrohst` (see the Deploy row under Approvals and "Deploy record" below)
 
 ## Iterations
@@ -62,6 +62,7 @@ Iteration 4's phase log is in docs/lifecycle/retrospective.md.
 - Q-34 (user, before launch; backlog V-7): confirm on supabase.com/pricing the 1 GB storage, 500 MB database, about 5 GB egress and about 500,000 Edge Function invocations a month, whether a Sydney region is offered on Free, what happens at each limit, and how long a paused project can be restored.
 
 ## Open requests (owner)
+- Bug, fix round 2 (30/11/2026): CI run 46355492104 on aac8017 (with the first finale fix) failed the same test on all three required projects with the identical value: `cr4-visit.spec.ts:322` finale footer 320x568 200% text, Replay bottom 568.546875 > 568.5 (desktop-chromium 356 passed 1 failed; mobile-chromium 346/1; mobile-webkit 336/1; no flaky). Same failure twice, so the tech lead diagnosed it (reading the code): the two-row HUD bar (FR-110) pushes the top-docked finale strip down to about y = 120, and the card's `flex: none` header and stacked footer overflow it with Linux fonts, so max-height cannot help. Design conflict between FR-108 and FR-110: ux-ui-designer deciding the rule, then frontend-developer implements. The 4173 preview stopped again with the session restart and was restarted by the tech lead.
 - Minor findings from the architect's contracts check, 27/11/2026 (architecture v1.7.2), for the release review to route or move to the backlog: INT5-1 backend-developer: `KNOWN_CODES` in `src/api/liveClient.ts` is not compiler-checked against `ApiErrorCode` and is cast, so a new code would reach the UI as `server_error` (correct today). INT5-2 frontend-developer: a no-op `as Rect` cast in `src/ui/overlays/finaleDockFor.ts`. INT5-3 frontend-developer: `refuseForSpace` in `src/state/uploadQueue.ts` marks a photo waiting even when it already holds a reservation and is queued for a network retry (rare; Try again recovers).
 - product-manager (before or with phase 3, from ux-ui-designer and architect 26/11/2026): align FR-108's second sentence to "does not change while the card is open, unless the viewport changes layout kind" (C-9); optionally US-75's proposed wording line to the spec 13.5 copy; optionally NFR-33 (e) wording "calls no other function and no purge" (C-8); answer spec 13.13 Q1 (Try again after a Publish press does not publish by itself, recommended).
 - architect (phase 3): confirm `finaleDockFor` through `detectLayout`; add "Photos are waiting for space" to the shared issue list for `photos-space-full`; confirm whether the step-1 Next gate reports `photos-space-full`.
