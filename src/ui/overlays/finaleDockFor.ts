@@ -1,6 +1,6 @@
 import type { LayoutKind } from '@/lib/layout';
 import { detectLayout } from '@/lib/layout';
-import type { DockInputs, DockKind, Placement, Rect } from './chooseCaptionDock';
+import type { DockInputs, DockKind, Placement } from './chooseCaptionDock';
 import { candidatesFor } from './chooseCaptionDock';
 
 /**
@@ -32,7 +32,7 @@ export function finalePlacementFor(
   const size = dock === 'top' ? 'strip' : 'full';
   const inputs: DockInputs = {
     layout,
-    viewport: geometry.viewport as Rect,
+    viewport: geometry.viewport,
     insets: geometry.insets,
     keepOut: [],
     picture: null,

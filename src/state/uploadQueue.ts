@@ -101,10 +101,15 @@ function fail(localId: string, error: string, errorKind: PhotoErrorKind): void {
 function refuseForSpace(localId: string): void {
   spaceLatched = true;
   fail(localId, MSG_SPACE_WAITING, 'space-full');
+  const keep: string[] = [];
   for (const waiting of uploadQueue.splice(0)) {
-    if (entries.get(waiting)?.removed || !findPhoto(waiting)) continue;
-    fail(waiting, MSG_SPACE_WAITING, 'space-full');
+    const photo = findPhoto(waiting);
+    if (entries.get(waiting)?.removed || !photo) continue;
+    // A photo that already holds a reservation renews it, and a renewal is never refused (FR-104 (c)).
+    if (photo.photoId) keep.push(waiting);
+    else fail(waiting, MSG_SPACE_WAITING, 'space-full');
   }
+  uploadQueue.push(...keep);
   store().setSpaceFull({ action: 'photo' });
 }
 

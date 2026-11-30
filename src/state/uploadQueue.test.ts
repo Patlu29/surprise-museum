@@ -439,5 +439,23 @@ describe('uploadQueue', () => {
       await vi.waitFor(() => expect(photos()[1]?.errorKind).toBe('space-full'));
       expect(api.calls.filter((c) => c === 'create')).toHaveLength(1);
     });
+
+    it('leaves a photo that already holds a reservation in the queue (INT5-3)', async () => {
+      await addFiles([file('a.jpg')]);
+      await vi.waitFor(() => expect(photos()[0]?.status).toBe('ready'));
+      const kept = photos()[0]!;
+      // A second photo is refused while the first sits in the queue for a renewal.
+      api.reservePhoto = async () => {
+        throw refuse();
+      };
+      useBuilderStore
+        .getState()
+        .patchPhoto(kept.localId, { status: 'failed', errorKind: 'network' });
+      retryPhoto(kept.localId);
+      await addFiles([file('b.jpg')]);
+      await vi.waitFor(() => expect(photos()[1]?.errorKind).toBe('space-full'));
+      await vi.waitFor(() => expect(photos()[0]?.status).toBe('ready'));
+      expect(photos()[0]?.errorKind).toBeNull();
+    });
   });
 });

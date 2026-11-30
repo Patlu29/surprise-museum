@@ -85,7 +85,9 @@ export function FinaleCard({
         width: rect.width,
         // The 16 rem floor must not push a 200% text card past the placement's right edge.
         minWidth: `min(var(--card-min-width), ${rect.width}px)`,
-        maxHeight: `max(${rect.height}px, min(calc(100% - ${rect.y}px), 90%))`,
+        // Never past 90% of the screen and never past the bottom margin: the body scrolls instead, so the
+        // footer stays inside the screen at any text size (the top dock starts below the bar, so 90% alone overshoots).
+        maxHeight: `max(${rect.height}px, min(calc(100% - ${rect.y}px - var(--hud-margin)), 90%))`,
       };
   if (swaps > 0) style.animationName = swaps % 2 ? 'card-swap-a' : 'card-swap-b';
   const heading = hasMessage ? `A note from ${guideName}` : 'The end';
