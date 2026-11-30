@@ -139,7 +139,7 @@ export function FinaleCard({
           </p>
         </div>
         {clamp ? (
-          <Button variant="tertiary" onClick={() => setReading(true)}>
+          <Button variant="tertiary" className="finale-card__read" onClick={() => setReading(true)}>
             Read the whole note
           </Button>
         ) : null}

@@ -286,6 +286,12 @@
     flex: 0 0 100%;
     justify-content: center;
   }
+  /* While the finale card is open the pill row is not shown, so the bar is one row and the card's dock
+     starts about 50 px higher (design spec 13.7.1). data-finale comes from the same render that mounts
+     the card, so there is no frame without it. */
+  .hud[data-finale] .hud__pill-row {
+    display: none;
+  }
 }
 
 /* A tray: one glass pill that holds its buttons, with one blur per tray (design spec 12.6.1). */
@@ -904,7 +910,14 @@
   transform: translate(-50%, -50%) rotate(45deg);
 }
 .finale-card {
-  animation: rise-in var(--duration-overlay) var(--ease-out);
+  /* Fade only: a rise would draw the footer --rise-distance (12 px) below its place while a slow
+     frame rate holds the animation at its start, past the bottom margin (design spec 13.7.1). */
+  animation: finale-in var(--duration-overlay) var(--ease-out);
+}
+@keyframes finale-in {
+  from {
+    opacity: 0;
+  }
 }
 .finale-card .finale-card__body {
   border-top: 0;
@@ -944,6 +957,24 @@
     /* A label that cannot fit even full width may wrap here; desktop sizes never reach this rule. */
     white-space: normal;
   }
+  /* Compact header (design spec 13.7.1): no seal, a --text-lg heading on at most 2 lines. The full
+     text stays in the DOM, so the accessible name is the whole heading. */
+  .finale-card__seal {
+    display: none;
+  }
+  .finale-card__heading {
+    min-width: 0;
+    font-size: var(--text-lg);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+/* "Read the whole note" is fixed chrome with the header, rule and footer: only the body scrolls. */
+.finale-card__read {
+  flex: none;
 }
 .finale-card__reading {
   overflow: auto;

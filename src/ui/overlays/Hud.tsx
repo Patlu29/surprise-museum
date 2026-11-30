@@ -228,6 +228,7 @@ export function Hud({ content, openSheet, onOpenSheet, onReplay }: HudProps) {
       className="ui-layer hud"
       data-layout={layout}
       data-sheet={openSheet ?? undefined}
+      data-finale={card === 'finale' ? 'open' : undefined}
     >
       {/* The bar wrapper is the container the two-row rule queries (design spec 13.9). */}
       <div className="hud__bar">
