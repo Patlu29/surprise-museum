@@ -2,7 +2,25 @@
 
 Iteration: 5 (Feature and fixes: OPS-1 + CR-13, CR-9, DEBT-2 including N-11, BUG-15, N-12, N-13, C-11). Phase: 3 Build, start (v0.8.2 below); phase 1 Plan notes follow. The user approved the scope at A1 on 26/11/2026 with one change (Q-36 = 80%) and answered Q-36 to Q-45; approved the design at A2 on 27/11/2026.
 
-## Themes proposal (27/11/2026, planning ahead; iteration 5 phase 4 Verify is running and is not touched)
+## Themes proposal v0.2 (30/11/2026): the user's answers of 27/11/2026 (planning ahead; iteration 5 is not touched)
+
+Summary: proposal `docs/requirements/proposals/themes.md` is v0.2 and backlog is v0.8.4 (CR-17 row and change-log line updated; status still Proposed). `requirements.md`, `user-stories.md` and `docs/project-status.md` are NOT changed.
+
+Answered (user, 27/11/2026): TQ-1 four themes; TQ-3 yes, change after publishing (not my recommendation); TQ-6 add theme music (not my recommendation); TQ-7 Visitor cannot switch; TQ-10 iteration 7 with mood boards during 6 (no date given); TQ-11 mood boards yes.
+
+Reworked drafts: FR-125 raised to Must (theme-only change on the edit page), FR-127 (what is kept, no expiry change, allowed when space is full), FR-128 (open visit unchanged, next load shows the new theme); music FR-129 to FR-137 (Must: 129, 130, 131, 132, 135, 136; Should: 133, 134, 137) and NFR-42; FR-126 Won't list updated; stories US-93 reworked and US-94 to US-100 added; new section 4.5 (edge cases). Existing text reused: NFR-24, FR-65 (`muted` shared), A-11, FR-62; FR-42 and US-19 to be reworded at phase 1 (listed in 4.2). Must count: 24 new draft Musts (project 90 to 114); trimming order and a split of the music group are in 4.2.
+
+Size: 1.5 to 2.0 times CR-4 (was 1.0 to 1.5), low confidence, Not verified.
+
+New open questions for the user (options, recommendation, default in section 8): TQ-13 Creator music-off switch (rec yes); TQ-14 muted under reduced motion (rec yes, a product choice, not a WCAG rule); TQ-15 music source and licence, add to LEG-1 (rec one royalty-free library licence, no attribution); TQ-16 notify an open visit (rec no); TQ-17 if music is not licensed in time (rec ship themes silent); TQ-18 edit page preview (rec thumbnails only). Still open from v0.1: TQ-2, TQ-4, TQ-5, TQ-8, TQ-9, TQ-12.
+
+Questions for the architect (phase 2): AQ-1 decoded memory (a 60 s stereo decode is about 21.2 MB against a 12 MB draft limit) and a gapless AAC loop; AQ-2 narrow `manage-museum` action versus `publish`, and ownership of `public/audio/`.
+
+Verification: read-through of the sources (requirements, architecture 7.3, 7.4 and 8, design spec 2.1, backlog); two sums calculated by hand. Audio figures, WCAG readings, iOS behaviour and Pages limits are assumptions or from memory: Not verified. Nothing was run. `npm run format:check` not run (no tool): Not verified, tech lead to run.
+
+Requests for other agents (new): [open] tech lead: name who sources and masters the 4 tracks (there is no sound role); decide whether the user supplies them. [open] legal team via the user: add music licences to LEG-1. [open] ux-ui-designer and qa-engineer: confirm my WCAG 1.2.1 and 1.4.2 reading before design approval.
+
+## Themes proposal v0.1 (27/11/2026, planning ahead; iteration 5 phase 4 Verify is running and is not touched)
 
 Summary: wrote a PLAN PROPOSAL for museum styles and themes. Nothing is approved. `requirements.md` and `user-stories.md` are NOT changed; the draft FR-112 to FR-126, NFR-36 to NFR-41 and US-82 to US-93 live only in the proposal and move into the documents at phase 1 of the iteration that takes this on, after the user approves. Backlog gains one row, CR-17 (new status Proposed), version 0.8.3.
 
